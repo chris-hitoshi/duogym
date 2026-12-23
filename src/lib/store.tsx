@@ -2,7 +2,7 @@ import { Storage } from '@/lib/kv';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { widgetProps, type ExerciseLog, type Session, type WeekPlan, type Workout } from '@/lib/logic';
-import { syncReminders } from '@/lib/notifications';
+import { scheduleRestAlert, syncReminders } from '@/lib/notifications';
 import { syncWidgets } from '@/lib/widgets';
 
 export type Settings = { reminder: boolean; hour: number; minute: number; restAlert: boolean; streakRisk: boolean; dark: boolean; week: WeekPlan };
@@ -67,6 +67,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRemindersOk(false);
     });
   }, [workouts, settings, sessions]);
+  // A new rest schedules its alert; the next set, finishing or cancelling the workout (restEnd gone) cancels it.
+  const restAt = settings.restAlert ? (data.active?.restEnd ?? null) : null;
+  useEffect(() => {
+    scheduleRestAlert(restAt).catch((e) => console.warn('Falha ao agendar o aviso de descanso', e));
+  }, [restAt]);
   // shortcut: widgets refresh only when the app changes data; a day change shows yesterday's state until the app opens.
   useEffect(() => syncWidgets(widgetProps(workouts, sessions, settings.week, settings.dark)), [workouts, sessions, settings.week, settings.dark]);
 

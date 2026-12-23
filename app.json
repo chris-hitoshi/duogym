@@ -15,7 +15,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.duogym.app"
+      "package": "com.duogym.app",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "web": {
       "output": "server",
@@ -68,7 +71,14 @@
       ],
       "./plugins/with-brasa-drawable",
       "./plugins/with-short-cxx-dir",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#1F7A5C"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

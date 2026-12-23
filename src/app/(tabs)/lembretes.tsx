@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { BackupSection } from '@/components/backup-section';
 import { Brasa, Button, Card, DayDot, ErrorBox, ListRow, Row, Screen, Step, T, Toggle } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { DAY_LETTER, DAY_NAME, WEEK_ORDER, capitalize, dayKinds, widgetProps, type DayKind } from '@/lib/logic';
-import { askPermission } from '@/lib/notifications';
+import { askExactAlarms, askPermission, exactAlarmsAllowed } from '@/lib/notifications';
 import { useStore, type Settings } from '@/lib/store';
 
 const NEXT: Record<DayKind, DayKind> = { train: 'rest', rest: 'free', free: 'train' };
@@ -28,7 +28,13 @@ export default function RemindersScreen() {
       if (result !== 'granted') return;
     }
     set({ [key]: on });
+    if (on) setExact(await askExactAlarms().catch(() => false));
   };
+  // null until checked; Android only (elsewhere reminders are always on time).
+  const [exact, setExact] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (Platform.OS === 'android') exactAlarmsAllowed().then(setExact, () => setExact(false));
+  }, []);
   const shift = (by: number) => {
     const total = (s.hour * 60 + s.minute + by + 1440) % 1440;
     set({ hour: Math.floor(total / 60), minute: total % 60 });
@@ -63,6 +69,16 @@ export default function RemindersScreen() {
         </>
       )}
 
+      {exact === false && (s.reminder || s.streakRisk) && (
+        <>
+          <ErrorBox
+            title="Os lembretes podem atrasar."
+            body="Sem a permissão de alarmes e lembretes, o Android pode mostrar o aviso bem depois do horário."
+          />
+          <Button kind="alt" title="Permitir alarmes" onPress={() => askExactAlarms().then(setExact, () => setExact(false))} />
+        </>
+      )}
+
       <Card style={{ paddingVertical: 4 }}>
         <ListRow>
           <View style={{ flex: 1 }}>
@@ -87,7 +103,7 @@ export default function RemindersScreen() {
         <ListRow>
           <View style={{ flex: 1 }}>
             <T v="strong">Aviso de descanso</T>
-            <T v="muted">Vibra quando o tempo acaba</T>
+            <T v="muted">Avisa quando o tempo acaba, mesmo com o celular bloqueado</T>
           </View>
           <Toggle label="Aviso de descanso" value={s.restAlert} onChange={(v) => set({ restAlert: v })} />
         </ListRow>

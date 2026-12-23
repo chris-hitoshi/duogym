@@ -67,6 +67,14 @@ const hist = [lift(at(2026, 11, 14), 60), lift(at(2026, 11, 16), 62.5), lift(at(
 assert.deepEqual(sessionRecords(hist, hist[0]), []); // first time
 assert.deepEqual(sessionRecords(hist, hist[1]), [{ name: 'Supino', kg: 62.5 }]);
 assert.deepEqual(sessionRecords(hist, hist[2]), []); // tie
+{
+  // One per name, the session's workout first, history-only exercises last.
+  const { knownExercises } = await import('../src/lib/logic.ts');
+  const ex = (id, name) => ({ id, name, sets: 3, repsMin: 8, repsMax: 10 });
+  const plans = [{ id: 'a', name: 'A', days: [], exercises: [ex('1', 'Supino')] }, { id: 'b', name: 'B', days: [], exercises: [ex('2', 'supino '), ex('3', 'Remada')] }];
+  const old = { ...session(1), exercises: [{ exerciseId: '9', name: 'Rosca', sets: [{ kg: 10, reps: 8, rir: 1 }] }] };
+  assert.deepEqual(knownExercises(plans, [old], 'b').map((e) => e.id), ['2', '3', '9']);
+}
 console.log('logic ok');
 
 // Backup round trip: export → parse → merge adds only what's missing, twice changes nothing.

@@ -187,6 +187,18 @@ export function sessionRecords(sessions: Session[], s: Session) {
   });
 }
 
+/** Every exercise ever planned or logged, one per name, those of `workoutId` first. Reusing the id keeps its progress together. */
+export function knownExercises(workouts: Workout[], sessions: Session[], workoutId: string) {
+  const all = [
+    ...[...workouts].sort((a, b) => Number(b.id === workoutId) - Number(a.id === workoutId)).flatMap((w) => w.exercises),
+    ...sessions.flatMap((s) => s.exercises.map((e) => ({ id: e.exerciseId, name: e.name, sets: e.sets.length }))),
+  ];
+  const byName = new Map<string, { id: string; name: string; sets: number }>();
+  for (const { id, name, sets } of all) if (!byName.has(sameName(name))) byName.set(sameName(name), { id, name, sets });
+  return [...byName.values()];
+}
+export const sameName = (s: string) => s.trim().toLowerCase();
+
 /** Double progression: every set reached the top of the rep range with at least 1 rep to spare → +2,5 kg. */
 export function suggest(last: SetLog[] | undefined, repsMax: number) {
   if (!last?.length) return null;

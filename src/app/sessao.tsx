@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { Button, Card, Chip, Confirm, ErrorBox, Field, Row, Screen, T } from '@/components/ui';
 import { Fonts, LINE } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { bestEver, clock, fmtKg, lastSets, suggest, uid, type ExerciseLog, type Session, type Workout } from '@/lib/logic';
+import { bestEver, clock, fmtKg, lastSets, plural, suggest, uid, type ExerciseLog, type Session, type Workout } from '@/lib/logic';
 import { useStore } from '@/lib/store';
 
 const REST_MS = 90_000;
@@ -50,7 +50,7 @@ export default function SessionScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   // kind stays while the dialog fades out, so its text doesn't change mid-animation.
-  const [asking, setAsking] = useState<{ kind: 'cancel' | 'discard'; open: boolean }>({ kind: 'cancel', open: false });
+  const [asking, setAsking] = useState<{ kind: 'cancel' | 'discard' | 'finish'; open: boolean }>({ kind: 'cancel', open: false });
 
   // Prefill when the exercise changes: this session's last set, else the suggestion; reps at the bottom of the range.
   const [filledFor, setFilledFor] = useState<string>();
@@ -105,16 +105,27 @@ export default function SessionScreen() {
 
   const goTo = (index: number) => update((d) => ({ ...d, active: d.active && { ...d.active, index } }));
 
+  const hasSets = active.exercises.some((e) => e.sets.length);
+  const askFinish = () => setAsking({ kind: hasSets ? 'finish' : 'discard', open: true });
   const finish = () => {
+    setAsking({ ...asking, open: false });
     const exercises = active.exercises.filter((e) => e.sets.length);
-    if (!exercises.length) return setAsking({ kind: 'discard', open: true });
     const session = toSession(workout, active.start, exercises);
     const ok = update((d) => ({ ...d, sessions: [...d.sessions, session], active: null }));
     if (ok) router.replace({ pathname: '/resumo', params: { id: session.id } });
     else setSaveFailed(true);
   };
 
-  const hasSets = active.exercises.some((e) => e.sets.length);
+  const setsLeft = workout.exercises.reduce((n, e) => n + Math.max(0, e.sets - (active.exercises.find((x) => x.exerciseId === e.id)?.sets.length ?? 0)), 0);
+  const ask = {
+    cancel: { title: 'Cancelar treino?', confirm: 'Cancelar treino', body: hasSets ? 'As séries deste treino não serão salvas.' : 'Nenhuma série foi salva.' },
+    discard: { title: 'Descartar treino?', confirm: 'Descartar', body: 'Nenhuma série foi salva.' },
+    finish: {
+      title: 'Finalizar treino?',
+      confirm: 'Finalizar',
+      body: setsLeft ? `Ainda ${setsLeft === 1 ? 'falta' : 'faltam'} ${plural(setsLeft, 'série', 'séries')} do plano.` : 'Você fez todas as séries do plano.',
+    },
+  }[asking.kind];
   const ready = restLeft !== null && restLeft <= 0;
   const target = plan.repsMin === plan.repsMax ? `${plan.repsMin}` : `${plan.repsMin} a ${plan.repsMax}`;
   const lastBest = last?.reduce((a, b) => (b.kg > a.kg ? b : a));
@@ -168,7 +179,7 @@ export default function SessionScreen() {
           </>
         ) : exerciseDone ? (
           isLast ? (
-            <Button title="Finalizar treino" onPress={finish} />
+            <Button title="Finalizar treino" onPress={askFinish} />
           ) : (
             <Button title="Próximo exercício" onPress={() => goTo(active.index + 1)} />
           )
@@ -249,18 +260,17 @@ export default function SessionScreen() {
         <Row style={{ marginTop: 'auto' }}>
           {active.index > 0 && <Button kind="alt" size="sm" title="Anterior" onPress={() => goTo(active.index - 1)} style={{ flex: 1 }} />}
           {!exerciseDone && !isLast && <Button kind="alt" size="sm" title="Pular" onPress={() => goTo(active.index + 1)} style={{ flex: 1 }} />}
-          {!(exerciseDone && isLast) && <Button kind="alt" size="sm" title="Finalizar" onPress={finish} style={{ flex: 1 }} />}
+          {!(exerciseDone && isLast) && <Button kind="alt" size="sm" title="Finalizar" onPress={askFinish} style={{ flex: 1 }} />}
         </Row>
       </Screen>
 
       <Confirm
         visible={asking.open}
-        title={asking.kind === 'discard' ? 'Descartar treino?' : 'Cancelar treino?'}
-        body={hasSets ? 'As séries deste treino não serão salvas.' : 'Nenhuma série foi salva.'}
-        confirm={asking.kind === 'discard' ? 'Descartar' : 'Cancelar treino'}
+        {...ask}
+        kind={asking.kind === 'finish' ? 'primary' : 'danger'}
         cancel="Continuar"
         onCancel={() => setAsking({ ...asking, open: false })}
-        onConfirm={() => update((d) => ({ ...d, active: null }))}
+        onConfirm={asking.kind === 'finish' ? finish : () => update((d) => ({ ...d, active: null }))}
       />
 
       {toast && (
